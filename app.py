@@ -5,73 +5,32 @@ from sklearn.model_selection import train_test_split
 from sklearn.linear_model import LinearRegression
 from sklearn import metrics
 
-# --- PENGATURAN HALAMAN ---
-st.set_page_config(page_title="Dashboard Analisis Saham", layout="wide", page_icon="📈")
+# --- 1. PENGATURAN HALAMAN (Wajib Paling Atas) ---
+st.set_page_config(page_title="Dashboard Saham Big 5", layout="wide", page_icon="📈")
 
-# --- JUDUL UTAMA ---
-st.title("📈 Dashboard Prediksi Volume Saham Big 5")
-st.markdown("Final Project Big Data - Analisis Regresi Linier Berganda")
-st.markdown("---")
-
-# --- 1. MEMBACA DATA ---
+# --- 2. FUNGSI MEMBACA DATA ---
 @st.cache_data
 def load_data():
+    # Pastikan file dataset_bersih.csv berada di folder yang sama
     return pd.read_csv('dataset_bersih.csv')
 
 df = load_data()
 
-# --- 2. MENU INTERAKTIF (SIDEBAR) ---
+# --- 3. MENU SAMPING (SIDEBAR) ---
 st.sidebar.header("🕹️ Panel Kendali")
-saham_pilihan = st.sidebar.selectbox("Pilih Saham untuk Dianalisis:", df['Saham'].unique())
+st.sidebar.write("Silakan pilih emiten saham yang ingin dianalisis.")
+saham_pilihan = st.sidebar.selectbox("Pilih Saham:", df['Saham'].unique())
+
+# Memfilter data sesuai saham yang dipilih
 df_saham = df[df['Saham'] == saham_pilihan]
 
-# --- 3. RINGKASAN DATA ---
-st.subheader(f"📑 Ringkasan Data: {saham_pilihan}")
-st.write(f"Tabel di bawah ini menampilkan riwayat harga harian dan volume transaksi saham **{saham_pilihan}**.")
-st.dataframe(df_saham, use_container_width=True)
-
-st.markdown("---")
-st.subheader("📊 Visualisasi Interaktif")
-st.write("Silakan arahkan kursor (hover) ke dalam grafik untuk melihat detail angka. Anda juga dapat melakukan zoom pada area tertentu.")
-
-# --- 4. VISUALISASI DIPERBESAR & DIPERKAYA ---
-# Baris Pertama: Grafik Garis
-fig_line = px.line(df_saham, x='Tanggal', y='Volume', 
-                   title=f'Tren Pergerakan Volume Transaksi {saham_pilihan}',
-                   markers=True, color_discrete_sequence=['#1f77b4'])
-fig_line.update_layout(xaxis_title="Waktu (Tanggal)", yaxis_title="Jumlah Volume", hovermode="x unified")
-st.plotly_chart(fig_line, use_container_width=True)
-
-with st.expander("💡 Penjelasan Grafik Tren"):
-    st.write("Grafik ini menunjukkan seberapa fluktuatif (naik-turun) minat pasar dalam memperjualbelikan saham ini setiap harinya.")
-
-# Baris Kedua: Dibagi menjadi dua kolom
-col1, col2 = st.columns(2)
-
-with col1:
-    fig_scatter = px.scatter(df_saham, x='Harga Tutup', y='Volume', 
-                             title='Korelasi: Harga Tutup vs Volume',
-                             color='Volume', color_continuous_scale='Viridis')
-    fig_scatter.update_layout(xaxis_title="Harga Tutup (USD)", yaxis_title="Volume Transaksi")
-    st.plotly_chart(fig_scatter, use_container_width=True)
-
-with col2:
-    fig_box = px.box(df_saham, y='Volume', 
-                     title=f'Sebaran Jangkauan Volume {saham_pilihan}',
-                     color_discrete_sequence=['#ff7f0e'])
-    fig_box.update_layout(yaxis_title="Volume Transaksi")
-    st.plotly_chart(fig_box, use_container_width=True)
-
-with st.expander("💡 Penjelasan Grafik Korelasi & Sebaran"):
-    st.write("- **Scatter Plot (Kiri):** Membuktikan apakah titik-titik volume menyebar atau membentuk pola garis saat harga tutup berubah. Semakin membentuk garis diagonal, semakin kuat hubungannya.")
-    st.write("- **Box Plot (Kanan):** Memperlihatkan batas kewajaran volume harian. Titik-titik di luar kotak adalah hari-hari anomali di mana saham tiba-tiba sangat ramai dibeli/dijual (Outlier).")
-
+# --- 4. JUDUL UTAMA ---
+st.title(f"📈 Dashboard Analisis & Prediksi: {saham_pilihan}")
+st.markdown("**Final Project Big Data - Model Regresi Linier Berganda**")
 st.markdown("---")
 
-# --- 5. MESIN PREDIKSI (REGRESI LINIER BERGANDA) ---
-st.subheader("🤖 Hasil Prediksi Mesin (Regresi Linier Berganda)")
-st.write(f"Mesin menggunakan variabel independen **(Harga Buka, Harga Tertinggi, Harga Terendah, Harga Tutup)** untuk memprediksi variabel dependen **(Volume {saham_pilihan})**.")
-
+# --- 5. PERSIAPAN & PELATIHAN MESIN (Di Balik Layar) ---
+# Kita latih mesinnya di sini agar semua Tab bisa menggunakannya
 X = df_saham[['Harga Buka', 'Harga Tertinggi', 'Harga Terendah', 'Harga Tutup']]
 y = df_saham['Volume']
 
@@ -80,12 +39,126 @@ mesin_regresi = LinearRegression()
 mesin_regresi.fit(X_train, y_train)
 tebakan_volume = mesin_regresi.predict(X_test)
 
-r_squared = metrics.r2_score(y_test, tebakan_volume)
-mae = metrics.mean_absolute_error(y_test, tebakan_volume)
+# --- 6. MEMBUAT RUANGAN (TABS) ---
+tab1, tab2, tab3 = st.tabs(["📊 Analisis Data", "🤖 Evaluasi Mesin", "🔮 Kalkulator Prediksi"])
 
-col_metrik1, col_metrik2, col_metrik3 = st.columns(3)
-col_metrik1.metric(label="Akurasi Model (R-squared)", value=f"{r_squared * 100:.2f}%")
-col_metrik2.metric(label="Rata-rata Meleset (MAE)", value=f"{mae:,.0f}")
-col_metrik3.metric(label="Total Data Ujian", value=f"{len(X_test)} Hari")
+# ==========================================
+# ISI TAB 1: ANALISIS DATA & VISUALISASI
+# ==========================================
+with tab1:
+    st.header("Visualisasi Riwayat Saham")
+    
+    # Tabel Data Mentah yang bisa disembunyikan
+    with st.expander("📑 Klik untuk melihat Data Mentah"):
+        st.dataframe(df_saham, use_container_width=True)
+    
+    # Grafik Garis (Volume)
+    fig_line = px.line(df_saham, x='Tanggal', y='Volume', 
+                       title=f'Tren Pergerakan Volume {saham_pilihan}',
+                       markers=True, color_discrete_sequence=['#1f77b4'])
+    fig_line.update_layout(xaxis_title="Tanggal", yaxis_title="Volume Transaksi", hovermode="x unified")
+    st.plotly_chart(fig_line, use_container_width=True)
 
-st.info("**Catatan untuk Laporan Akademik:** Dalam prediksi pasar saham dunia nyata, angka R-squared berkisar antara 20% - 40% adalah hal yang wajar. Ini membuktikan bahwa volume transaksi saham tidak 100% diatur oleh harga, melainkan juga dipengaruhi sentimen berita, politik, dan rumor pasar yang tidak ada di dalam dataset ini.")
+    # Grafik Sebaran dan Korelasi
+    col1, col2 = st.columns(2)
+    with col1:
+        fig_scatter = px.scatter(df_saham, x='Harga Tutup', y='Volume', 
+                                 title='Korelasi: Harga Tutup vs Volume',
+                                 color='Volume', color_continuous_scale='Viridis')
+        st.plotly_chart(fig_scatter, use_container_width=True)
+
+    with col2:
+        fig_box = px.box(df_saham, y='Volume', 
+                         title=f'Sebaran Volume {saham_pilihan} (Deteksi Anomali)',
+                         color_discrete_sequence=['#ff7f0e'])
+        st.plotly_chart(fig_box, use_container_width=True)
+
+# ==========================================
+# ISI TAB 2: EVALUASI KINERJA MESIN
+# ==========================================
+with tab2:
+    st.header("Hasil Ujian Mesin Regresi")
+    st.write("Metrik di bawah ini menunjukkan seberapa akurat mesin memahami pola dari data masa lalu.")
+    
+    # Menghitung Metrik
+    r_squared = metrics.r2_score(y_test, tebakan_volume)
+    mae = metrics.mean_absolute_error(y_test, tebakan_volume)
+    
+    # Menampilkan Kotak Metrik
+    col_m1, col_m2, col_m3 = st.columns(3)
+    col_m1.metric(label="Akurasi Model (R-squared)", value=f"{r_squared * 100:.2f}%")
+    col_m2.metric(label="Rata-rata Meleset (MAE)", value=f"{mae:,.0f} Lembar")
+    col_m3.metric(label="Total Data Ujian", value=f"{len(X_test)} Hari")
+    
+    st.info("Catatan Akademik: Di pasar saham dunia nyata, nilai R-squared berkisar 20% - 40% sangat wajar. Ini membuktikan bahwa volume juga dipengaruhi sentimen berita/politik, tidak murni hanya dari harga.")
+
+    # Tabel Perbandingan (Try Out)
+    st.markdown("### 👀 Detail Hasil Try Out Mesin")
+    df_hasil = pd.DataFrame({
+        'Volume Asli': y_test.values,
+        'Tebakan Mesin': tebakan_volume
+    })
+    
+    df_hasil['Tebakan Mesin'] = df_hasil['Tebakan Mesin'].astype(int)
+    df_hasil['Selisih (Lembar)'] = df_hasil['Volume Asli'] - df_hasil['Tebakan Mesin']
+    df_hasil['Meleset (%)'] = (abs(df_hasil['Selisih (Lembar)']) / df_hasil['Volume Asli']) * 100
+
+    # Tabel profesional dengan koma ribuan
+    st.dataframe(df_hasil.head(10).style.format({
+        'Volume Asli': '{:,}',
+        'Tebakan Mesin': '{:,}',
+        'Selisih (Lembar)': '{:,}',
+        'Meleset (%)': '{:.2f}%'
+    }), use_container_width=True)
+
+    # Tombol Unduh Data CSV
+    csv_hasil = df_hasil.to_csv(index=False).encode('utf-8')
+    st.download_button(
+        label="📥 Unduh Data Hasil Prediksi (CSV)",
+        data=csv_hasil,
+        file_name=f"prediksi_volume_{saham_pilihan}.csv",
+        mime="text/csv"
+    )
+
+    # Grafik Kekuatan Fitur (Feature Importance)
+    st.markdown("---")
+    st.subheader("📊 Indikator Harga Paling Berpengaruh")
+    df_kekuatan = pd.DataFrame({
+        'Indikator Harga': ['Harga Buka', 'Harga Tertinggi', 'Harga Terendah', 'Harga Tutup'],
+        'Kekuatan Dorongan': mesin_regresi.coef_
+    })
+    fig_kekuatan = px.bar(df_kekuatan, x='Indikator Harga', y='Kekuatan Dorongan', color='Indikator Harga', title="Bobot Pengaruh Terhadap Volume (Koefisien Regresi)")
+    st.plotly_chart(fig_kekuatan, use_container_width=True)
+
+# ==========================================
+# ISI TAB 3: KALKULATOR PREDIKSI (WHAT-IF)
+# ==========================================
+with tab3:
+    st.header("🔮 Simulasi Prediksi Masa Depan")
+    st.write("Uji kecerdasan mesin secara instan. Masukkan skenario harga saham hari ini, dan biarkan mesin menebak total volume transaksinya.")
+    
+    # Kotak Input Harga
+    col_i1, col_i2, col_i3, col_i4 = st.columns(4)
+    with col_i1:
+        input_open = st.number_input("Harga Buka", min_value=0.0, value=float(df_saham['Harga Buka'].mean()))
+    with col_i2:
+        input_high = st.number_input("Harga Tertinggi", min_value=0.0, value=float(df_saham['Harga Tertinggi'].mean()))
+    with col_i3:
+        input_low = st.number_input("Harga Terendah", min_value=0.0, value=float(df_saham['Harga Terendah'].mean()))
+    with col_i4:
+        input_close = st.number_input("Harga Tutup", min_value=0.0, value=float(df_saham['Harga Tutup'].mean()))
+
+    # Tombol Eksekusi
+    if st.button("🚀 Ramal Volume Sekarang!", use_container_width=True):
+        data_baru = pd.DataFrame({
+            'Harga Buka': [input_open],
+            'Harga Tertinggi': [input_high],
+            'Harga Terendah': [input_low],
+            'Harga Tutup': [input_close]
+        })
+        
+        # Eksekusi Prediksi
+        hasil_ramalan = mesin_regresi.predict(data_baru)[0]
+        
+        st.success(f"Mesin berhasil menganalisis skenario harga {saham_pilihan}!")
+        st.metric(label="Perkiraan Total Volume Transaksi", value=f"{int(hasil_ramalan):,} Lembar Saham")
